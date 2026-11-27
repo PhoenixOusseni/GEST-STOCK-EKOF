@@ -22,6 +22,9 @@
                     </button>
                 </form>
             @endif
+            <a href="{{ route('gestions_inventaires.print', $inventaire->id) }}" target="_blank" class="btn btn-info btn-sm">
+                <i class="bi bi-printer"></i> Imprimer
+            </a>
             <a href="{{ route('gestions_inventaires.index') }}" class="btn btn-primary btn-sm">
                 <i class="bi bi-arrow-left"></i> Retour
             </a>

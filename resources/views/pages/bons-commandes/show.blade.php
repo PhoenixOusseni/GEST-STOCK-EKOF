@@ -21,13 +21,15 @@
                 <a href="{{ route('bons_commandes.print', $bon->id) }}" target="_blank" class="btn btn-secondary btn-sm">
                     <i class="bi bi-printer"></i> Imprimer
                 </a>
+                @if ($bon->statut === 'en_cours' && (\App\Support\Acces::peutModifier('bon') || \App\Support\Acces::estCaisse()))
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalTransformer">
+                        <i class="bi bi-receipt"></i> Transformer en facture
+                    </button>
+                @endif
                 @if ($bon->statut === 'en_cours' && \App\Support\Acces::peutModifier('bon'))
                     <a href="{{ route('gestions_bons_commandes.edit', $bon->id) }}" class="btn btn-warning btn-sm">
                         <i class="bi bi-pencil-square"></i> Modifier
                     </a>
-                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalTransformer">
-                        <i class="bi bi-receipt"></i> Transformer en facture
-                    </button>
                     <form action="{{ route('gestions_bons_commandes.destroy', $bon->id) }}" method="POST" class="d-inline"
                         onsubmit="return confirm('Supprimer ce bon de commande ?');">
                         @csrf

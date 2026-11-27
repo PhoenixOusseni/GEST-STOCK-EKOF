@@ -1085,15 +1085,12 @@ body.role-caisse .app-page a[href*="gestions_ventes/"][href$="/edit"],
 body.role-caisse .app-page a[href*="gestions_bons_commandes/"][href$="/edit"],
 body.role-caisse .app-page a[href*="gestions_entrees/"][href$="/edit"],
 body.role-caisse .app-page a[href*="gestions_sorties/"][href$="/edit"],
-body.role-caisse .app-page a[href*="gestions_inventaires/"][href$="/edit"],
 body.role-caisse .app-page a[href*="gestions_depenses/"][href$="/edit"],
 body.role-caisse .app-page form[action*="gestions_ventes/"] button.btn-danger,
 body.role-caisse .app-page form[action*="gestions_bons_commandes/"] button.btn-danger,
 body.role-caisse .app-page form[action*="gestions_entrees/"] button.btn-danger,
 body.role-caisse .app-page form[action*="gestions_sorties/"] button.btn-danger,
 body.role-caisse .app-page form[action*="gestions_inventaires/"] button.btn-danger,
-body.role-caisse .app-page form[action*="gestions_depenses/"] button.btn-danger,
-body.role-caisse .app-page button[data-bs-target="#modalTransformer"],
-body.role-caisse .app-page form[action*="/transformer"] {
+body.role-caisse .app-page form[action*="gestions_depenses/"] button.btn-danger {
     display: none !important;
 }

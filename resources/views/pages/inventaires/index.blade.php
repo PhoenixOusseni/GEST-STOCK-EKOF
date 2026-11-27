@@ -77,7 +77,7 @@
                                         <button type="submit" class="btn btn-sm btn-danger" title="Supprimer"><i class="bi bi-trash"></i></button>
                                     </form>
                                     @endif
-                                    @if($inventaire->statut != 'valide' && \App\Support\Acces::peutModifier('inventaire'))
+                                    @if($inventaire->statut != 'valide' && (\App\Support\Acces::peutModifier('inventaire') || \App\Support\Acces::estCaisse()))
                                         <a href="{{ route('gestions_inventaires.edit', $inventaire->id) }}" class="btn btn-sm btn-warning" title="Modifier"><i class="bi bi-pencil"></i></a>
                                     @endif
                                     <a href="{{ route('gestions_inventaires.print', $inventaire->id) }}" class="btn btn-sm btn-info" title="Imprimer" target="_blank"><i class="bi bi-printer"></i></a>
