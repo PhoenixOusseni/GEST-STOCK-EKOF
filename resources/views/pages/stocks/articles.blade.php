@@ -13,7 +13,8 @@
                 </nav>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <a href="{{ route('stocks.articles.print', $recherche !== '' ? ['q' => $recherche] : []) }}" target="_blank" class="btn btn-primary btn-sm">
+                <a href="{{ route('stocks.articles.print', $recherche !== '' ? ['q' => $recherche] : []) }}" target="_blank"
+                    class="btn btn-primary btn-sm">
                     <i class="bi bi-printer"></i>&nbsp; Imprimer
                 </a>
                 <span class="badge bg-primary fs-6">{{ $depot->designation }}</span>
@@ -54,7 +55,8 @@
                 <form method="GET" action="{{ route('stocks.articles') }}" class="row g-2 align-items-end">
                     <div class="col-md-6">
                         <label for="q" class="form-label small mb-1">Rechercher un article</label>
-                        <input type="search" class="form-control" id="q" name="q" value="{{ $recherche }}" placeholder="Nom ou code">
+                        <input type="search" class="form-control" id="q" name="q" value="{{ $recherche }}"
+                            placeholder="Nom ou code">
                     </div>
                     <div class="col-auto">
                         <button type="submit" class="btn btn-primary btn-sm">
@@ -95,7 +97,8 @@
                                         <td class="text-end fw-semibold {{ $stock <= 0 ? 'text-danger' : '' }}">
                                             {{ number_format($stock, $stock == floor($stock) ? 0 : 2, ',', ' ') }}
                                         </td>
-                                        <td class="text-end">{{ number_format($article->prix_vente, 0, ',', ' ') }} FCFA</td>
+                                        <td class="text-end">{{ number_format($article->prix_vente, 0, ',', ' ') }} FCFA
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
