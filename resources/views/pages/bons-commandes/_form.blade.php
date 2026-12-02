@@ -5,14 +5,16 @@
             ? $bon->details->map(fn ($detail) => [
                 'article_id' => $detail->article_id,
                 'quantite' => $detail->quantite,
-                'prix_vente' => $detail->prix_vente,
             ])->all()
-            : [['article_id' => '', 'quantite' => '', 'prix_vente' => '']];
+            : [['article_id' => '', 'quantite' => '']];
     }
     $depotCourant = old('depot_id', isset($bon) ? optional($bon->details->first())->depot_id : null);
+    $reserves = isset($bon)
+        ? $bon->details->groupBy('article_id')->map(fn ($rows) => (float) $rows->sum('quantite'))
+        : collect();
 @endphp
 
-<form action="{{ $formAction }}" method="POST" id="bon-form" data-stock-url="{{ route('ventes.getStock') }}" data-line-count="{{ count($lignes) }}">
+<form action="{{ $formAction }}" method="POST" id="bon-form" data-stock-url="{{ route('ventes.getStock') }}" data-stock-guard="1" data-line-count="{{ count($lignes) }}">
     @csrf
     @if (($formMethod ?? 'POST') !== 'POST')
         @method($formMethod)
@@ -20,7 +22,7 @@
 
     <div class="mb-4" style="background: rgb(232, 240, 243); padding: 15px; border-radius: 5px;">
         <h6 class="mb-3"><i class="bi bi-info-circle"></i> Informations du bon de commande</h6>
-        <p class="small text-muted">Un article sans stock bloque le bon. S'il a du stock, le bon est enregistré et le stock du magazin reste intact.</p>
+        <p class="small text-muted">Sélectionnez l'article et la quantité. Le stock du magazin est diminué à l'enregistrement.</p>
         <div class="row">
             <div class="col-md-6 mb-3">
                 <label for="depot_id" class="small fw-semibold">Magazin <span class="text-danger">*</span></label>
@@ -42,17 +44,6 @@
                 @error('depot_id')
                     <div class="invalid-feedback d-block">{{ $message }}</div>
                 @enderror
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="small d-block">Type de vente <span class="text-danger">*</span></label>
-                <div class="btn-group w-100" role="group">
-                    <input type="radio" class="btn-check" name="type_vente" id="type_vente_detail" value="detail"
-                        @checked(old('type_vente', isset($bon) ? $bon->type_vente : 'detail') === 'detail')>
-                    <label class="btn btn-outline-primary" for="type_vente_detail">Détail</label>
-                    <input type="radio" class="btn-check" name="type_vente" id="type_vente_gros" value="gros"
-                        @checked(old('type_vente', isset($bon) ? $bon->type_vente : 'detail') === 'gros')>
-                    <label class="btn btn-outline-primary" for="type_vente_gros">Gros</label>
-                </div>
             </div>
         </div>
         <div class="row">
@@ -94,30 +85,27 @@
         </div>
         <div id="articles-container">
             @foreach ($lignes as $index => $ligne)
-                <div class="article-row mb-3 p-3" style="background: white; border: 1px solid #dee2e6; border-radius: 5px;">
+                <div class="article-row mb-3 p-3" style="background: white; border: 1px solid #dee2e6; border-radius: 5px;"
+                    data-reserve="{{ $reserves[$ligne['article_id'] ?? ''] ?? 0 }}"
+                    data-reserve-article="{{ $ligne['article_id'] ?? '' }}">
                     <div class="row">
-                        <div class="col-md-3 mb-3">
+                        <div class="col-md-5 mb-3">
                             <label class="small">Article <span class="text-danger">*</span></label>
                             <select class="form-select select2-article article-select" name="articles[{{ $index }}][article_id]" required>
                                 <option value="" disabled @selected(empty($ligne['article_id']))>-- Sélectionner --</option>
                                 @foreach ($articles as $article)
-                                    <option value="{{ $article->id }}" data-prix="{{ $article->prix_vente }}" @selected((string) ($ligne['article_id'] ?? '') === (string) $article->id)>
+                                    <option value="{{ $article->id }}" @selected((string) ($ligne['article_id'] ?? '') === (string) $article->id)>
                                         {{ $article->designation }} ({{ $article->code }})
                                     </option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-2 mb-3">
+                        <div class="col-md-3 mb-3">
                             <label class="small">Quantité <span class="text-danger">*</span></label>
                             <input type="number" class="form-control quantite-input" name="articles[{{ $index }}][quantite]"
                                 value="{{ $ligne['quantite'] ?? '' }}" step="0.01" min="0.01" required>
                         </div>
-                        <div class="col-md-2 mb-3">
-                            <label class="small">Prix de vente <span class="text-danger">*</span></label>
-                            <input type="number" class="form-control prix-vente-input" name="articles[{{ $index }}][prix_vente]"
-                                value="{{ $ligne['prix_vente'] ?? '' }}" step="0.01" min="0" required>
-                        </div>
-                        <div class="col-md-2 mb-3">
+                        <div class="col-md-3 mb-3">
                             <label class="small">Stock magazin</label>
                             <input type="text" class="form-control stock-disponible" readonly placeholder="0">
                         </div>

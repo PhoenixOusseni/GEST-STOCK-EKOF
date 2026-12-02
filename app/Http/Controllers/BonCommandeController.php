@@ -8,9 +8,6 @@ use App\Models\BonCommandeDetail;
 use App\Models\Client;
 use App\Models\Depot;
 use App\Models\Stock;
-use App\Models\Vente;
-use App\Models\VenteDetail;
-use App\Models\VentePaiement;
 use App\Support\DepotActif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +16,7 @@ class BonCommandeController extends Controller
 {
     public function index(Request $request)
     {
-        $query = DepotActif::bonsCommandes()->with(['client', 'vente']);
+        $query = DepotActif::bonsCommandes()->with(['client'])->withSum('details as quantite_totale', 'quantite');
 
         if ($request->filled('client_id')) {
             $query->where('client_id', $request->client_id);
@@ -40,7 +37,6 @@ class BonCommandeController extends Controller
             'total' => DepotActif::bonsCommandes()->count(),
             'en_cours' => DepotActif::bonsCommandes()->where('statut', 'en_cours')->count(),
             'valides' => DepotActif::bonsCommandes()->where('statut', 'valide')->count(),
-            'montant_en_cours' => DepotActif::bonsCommandes()->where('statut', 'en_cours')->sum('montant_total'),
         ];
 
         return view('pages.bons-commandes.index', compact('bons', 'clients', 'stats'));
@@ -62,12 +58,14 @@ class BonCommandeController extends Controller
         DB::beginTransaction();
         try {
             $this->verifierStockDepot($data['articles'], $data['depot_id']);
+            $this->diminuerStock($data['articles'], $data['depot_id']);
 
             $bon = BonCommande::create([
                 'date_commande' => $data['date_commande'],
-                'client_id' => $data['client_id'],
-                'type_vente' => $data['type_vente'],
-                'statut' => 'en_cours',
+                'client_id' => $data['client_id'] ?? null,
+                'type_vente' => 'detail',
+                'statut' => 'valide',
+                'stock_diminue' => true,
             ]);
 
             $montantTotal = $this->enregistrerLignes($bon, $data['articles'], $data['depot_id']);
@@ -80,7 +78,7 @@ class BonCommandeController extends Controller
             DB::commit();
 
             return redirect()->route('gestions_bons_commandes.show', $bon->id)
-                ->with('success', 'Bon de commande enregistré. Le stock n\'a pas été modifié.');
+                ->with('success', 'Bon de commande enregistré. Le stock du magazin a été diminué.');
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -98,10 +96,6 @@ class BonCommandeController extends Controller
     public function edit(string $id)
     {
         $bon = $this->trouver($id);
-        if ($bon->estValide()) {
-            return redirect()->route('gestions_bons_commandes.show', $bon->id)
-                ->with('error', 'Un bon validé ne peut plus être modifié.');
-        }
 
         $clients = Client::orderBy('raison_sociale')->get();
         $articles = Article::orderBy('designation')->get();
@@ -113,21 +107,27 @@ class BonCommandeController extends Controller
     public function update(Request $request, string $id)
     {
         $bon = $this->trouver($id);
-        if ($bon->estValide()) {
-            return redirect()->route('gestions_bons_commandes.show', $bon->id)
-                ->with('error', 'Un bon validé ne peut plus être modifié.');
-        }
 
         $data = $this->valider($request);
 
         DB::beginTransaction();
         try {
-            $this->verifierStockDepot($data['articles'], $data['depot_id']);
+            $suitLeStock = (bool) $bon->stock_diminue;
+            if ($suitLeStock) {
+                $this->restituerStock($bon);
+            }
+            $retireMaintenant = $suitLeStock || ! $this->memesQuantites($bon, $this->demandes($data['articles']), (int) $data['depot_id']);
+            if ($retireMaintenant) {
+                $this->verifierStockDepot($data['articles'], $data['depot_id']);
+                $this->diminuerStock($data['articles'], $data['depot_id']);
+                $suitLeStock = true;
+            }
 
             $bon->update([
                 'date_commande' => $data['date_commande'],
-                'client_id' => $data['client_id'],
-                'type_vente' => $data['type_vente'],
+                'client_id' => $data['client_id'] ?? null,
+                'statut' => 'valide',
+                'stock_diminue' => $suitLeStock,
             ]);
             $bon->details()->delete();
             $montantTotal = $this->enregistrerLignes($bon, $data['articles'], $data['depot_id']);
@@ -151,98 +151,28 @@ class BonCommandeController extends Controller
     public function destroy(string $id)
     {
         $bon = $this->trouver($id);
-        if ($bon->estValide()) {
-            return redirect()->route('gestions_bons_commandes.index')
-                ->with('error', 'Un bon validé ne peut pas être supprimé.');
+
+        DB::beginTransaction();
+        try {
+            $bon->load('details');
+            if ($bon->stock_diminue) {
+                $this->restituerStock($bon);
+            }
+            $bon->delete();
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return back()->with('error', 'Erreur : ' . $e->getMessage());
         }
 
-        $bon->delete();
-
         return redirect()->route('gestions_bons_commandes.index')
-            ->with('success', 'Bon de commande supprimé.');
+            ->with('success', 'Bon de commande supprimé. Le stock du magazin a été rétabli.');
     }
 
     public function transformer(Request $request, string $id)
     {
-        $request->validate([
-            'montant_paye' => 'nullable|numeric|min:0',
-            'date_paiement' => 'nullable|date',
-            'mode_paiement' => 'nullable|string|max:100',
-        ]);
-
-        DB::beginTransaction();
-        try {
-            $bon = BonCommande::with('details')->lockForUpdate()->findOrFail($id);
-            if ($bon->estValide()) {
-                throw new \Exception('Ce bon de commande est déjà validé.');
-            }
-
-            $depotId = DepotActif::id();
-            if ($bon->details->contains(fn ($detail) => (int) $detail->depot_id !== (int) $depotId)) {
-                throw new \Exception('Ce bon ne concerne pas le magazin actif.');
-            }
-
-            $articles = $bon->details->map(fn ($detail) => [
-                'article_id' => $detail->article_id,
-                'quantite' => $detail->quantite,
-            ])->all();
-            $this->verifierStockDepot($articles, $depotId);
-
-            $vente = Vente::create([
-                'date_vente' => now()->toDateString(),
-                'client_id' => $bon->client_id,
-                'type_vente' => $bon->type_vente,
-            ]);
-
-            $montantTotal = 0;
-            foreach ($bon->details as $detail) {
-                $prixTotal = $detail->quantite * $detail->prix_vente;
-                $montantTotal += $prixTotal;
-                VenteDetail::create([
-                    'vente_id' => $vente->id,
-                    'article_id' => $detail->article_id,
-                    'depot_id' => $detail->depot_id,
-                    'quantite' => $detail->quantite,
-                    'prix_vente' => $detail->prix_vente,
-                    'prix_total' => $prixTotal,
-                ]);
-            }
-
-            $montantPaye = (float) ($request->montant_paye ?? 0);
-            if ($montantPaye > $montantTotal) {
-                throw new \Exception('Le versement ne peut pas dépasser le montant de la facture.');
-            }
-            if ($montantPaye > 0) {
-                VentePaiement::create([
-                    'vente_id' => $vente->id,
-                    'montant' => $montantPaye,
-                    'date_paiement' => $request->date_paiement ?: now()->toDateString(),
-                    'mode_paiement' => $request->mode_paiement ?: 'Espèces',
-                ]);
-            }
-
-            $reste = max(0, $montantTotal - $montantPaye);
-            $vente->update([
-                'montant_total' => $montantTotal,
-                'montant_paye' => $montantPaye,
-                'reste_a_payer' => $reste,
-                'statut' => $reste <= 0 ? 'solde' : 'non_solde',
-            ]);
-
-            $bon->update([
-                'statut' => 'valide',
-                'vente_id' => $vente->id,
-            ]);
-
-            DB::commit();
-
-            return redirect()->route('gestions_ventes.show', $vente->id)
-                ->with('success', 'Bon ' . $bon->numero_bon . ' validé. La facture ' . $vente->numero_vente . ' a été créée. Le stock n\'a pas été modifié.');
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return back()->with('error', $e->getMessage());
-        }
+        return back()->with('error', 'Le bon de commande ne se transforme plus en facture.');
     }
 
     public function print(string $id)
@@ -266,53 +196,98 @@ class BonCommandeController extends Controller
         return $request->validate([
             'date_commande' => 'required|date',
             'client_id' => 'nullable|exists:clients,id',
-            'type_vente' => 'required|in:detail,gros',
             'depot_id' => 'required|exists:depots,id',
             'articles' => 'required|array|min:1',
             'articles.*.article_id' => 'required|exists:articles,id',
             'articles.*.quantite' => 'required|numeric|min:0.01',
-            'articles.*.prix_vente' => 'required|numeric|min:0',
         ]);
     }
 
     private function enregistrerLignes(BonCommande $bon, array $articles, $depotId): float
     {
-        $montantTotal = 0;
         foreach ($articles as $article) {
-            $prixTotal = $article['quantite'] * $article['prix_vente'];
-            $montantTotal += $prixTotal;
             BonCommandeDetail::create([
                 'bon_commande_id' => $bon->id,
                 'article_id' => $article['article_id'],
                 'depot_id' => $depotId,
                 'quantite' => $article['quantite'],
-                'prix_vente' => $article['prix_vente'],
-                'prix_total' => $prixTotal,
+                'prix_vente' => 0,
+                'prix_total' => 0,
             ]);
         }
 
-        return $montantTotal;
+        return 0;
     }
 
-    private function verifierStockDepot(array $articles, $depotId): void
+    private function memesQuantites(BonCommande $bon, array $nouvelles, int $depotId): bool
+    {
+        $anciennes = [];
+        foreach ($bon->details as $detail) {
+            if ((int) $detail->depot_id !== $depotId) {
+                return false;
+            }
+            $id = (int) $detail->article_id;
+            $anciennes[$id] = ($anciennes[$id] ?? 0) + (float) $detail->quantite;
+        }
+        ksort($anciennes);
+        ksort($nouvelles);
+        if (array_keys($anciennes) !== array_map('intval', array_keys($nouvelles))) {
+            return false;
+        }
+        foreach ($anciennes as $id => $qte) {
+            if (abs($qte - (float) ($nouvelles[$id] ?? 0)) > 0.0001) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function demandes(array $articles): array
     {
         $demandes = [];
         foreach ($articles as $article) {
-            $articleId = $article['article_id'] ?? null;
-            if (!$articleId) {
+            $articleId = (int) ($article['article_id'] ?? 0);
+            if (! $articleId) {
                 continue;
             }
             $demandes[$articleId] = ($demandes[$articleId] ?? 0) + (float) $article['quantite'];
         }
 
+        return $demandes;
+    }
+
+    private function verifierStockDepot(array $articles, $depotId): void
+    {
         $depot = Depot::find($depotId);
-        foreach ($demandes as $articleId => $quantite) {
-            $stock = Stock::where('article_id', $articleId)->where('depot_id', $depotId)->first();
+        foreach ($this->demandes($articles) as $articleId => $quantite) {
+            $stock = Stock::where('article_id', $articleId)->where('depot_id', $depotId)->lockForUpdate()->first();
             $disponible = $stock ? (float) $stock->quantite_disponible : 0;
-            if ($disponible <= 0) {
+            if ($disponible < $quantite) {
                 $nom = Article::find($articleId)->designation ?? 'article';
                 $lieu = $depot->designation ?? 'magazin';
-                throw new \Exception("L'article {$nom} n'a pas de stock dans {$lieu}. Le bon de commande ne peut pas passer.");
+                throw new \Exception("L'article {$nom} n'a pas assez de stock dans {$lieu}. Disponible : {$disponible}, demandé : {$quantite}.");
+            }
+        }
+    }
+
+    private function diminuerStock(array $articles, $depotId): void
+    {
+        foreach ($this->demandes($articles) as $articleId => $quantite) {
+            $stock = Stock::where('article_id', $articleId)->where('depot_id', $depotId)->lockForUpdate()->first();
+            $stock->decrement('quantite_disponible', $quantite);
+        }
+    }
+
+    private function restituerStock(BonCommande $bon): void
+    {
+        foreach ($bon->details as $detail) {
+            $stock = Stock::where('article_id', $detail->article_id)
+                ->where('depot_id', $detail->depot_id)
+                ->lockForUpdate()
+                ->first();
+            if ($stock) {
+                $stock->increment('quantite_disponible', $detail->quantite);
             }
         }
     }

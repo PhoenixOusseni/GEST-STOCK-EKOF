@@ -16,6 +16,7 @@ use App\Models\Stock;
 use App\Models\User;
 use App\Models\Banque;
 use App\Models\Caisse;
+use App\Models\BonCommandeDetail;
 use App\Models\VenteDetail;
 use App\Support\Acces;
 use App\Support\DepotActif;
@@ -78,20 +79,33 @@ class PageController extends Controller
     {
         $depot = DepotActif::current();
 
-        $ventes_periodes = [
-            'jour' => DepotActif::sommeVentes(now()->startOfDay(), now()->endOfDay()),
-            'jour_count' => DepotActif::ventes()->whereDate('date_vente', now()->toDateString())->count(),
-            'semaine' => DepotActif::sommeVentes(now()->startOfWeek(), now()->endOfWeek()),
-            'semaine_count' => DepotActif::ventes()->whereBetween('date_vente', [now()->startOfWeek()->toDateString(), now()->endOfWeek()->toDateString()])->count(),
-            'mois' => DepotActif::sommeVentes(now()->startOfMonth(), now()->endOfMonth()),
-            'mois_count' => DepotActif::ventes()->whereBetween('date_vente', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->count(),
-            'annee' => DepotActif::sommeVentes(now()->startOfYear(), now()->endOfYear()),
-            'annee_count' => DepotActif::ventes()->whereBetween('date_vente', [now()->startOfYear()->toDateString(), now()->endOfYear()->toDateString()])->count(),
+        $bonsPeriode = function ($debut, $fin) {
+            $query = DepotActif::bonsCommandes()->whereBetween('date_commande', [$debut->toDateString(), $fin->toDateString()]);
+
+            return [
+                'count' => (clone $query)->count(),
+                'quantite' => (float) BonCommandeDetail::whereIn('bon_commande_id', (clone $query)->select('bons_commandes.id'))->sum('quantite'),
+            ];
+        };
+        $jour = $bonsPeriode(now()->startOfDay(), now()->endOfDay());
+        $semaine = $bonsPeriode(now()->startOfWeek(), now()->endOfWeek());
+        $mois = $bonsPeriode(now()->startOfMonth(), now()->endOfMonth());
+        $annee = $bonsPeriode(now()->startOfYear(), now()->endOfYear());
+        $bons_periodes = [
+            'jour' => $jour['quantite'],
+            'jour_count' => $jour['count'],
+            'semaine' => $semaine['quantite'],
+            'semaine_count' => $semaine['count'],
+            'mois' => $mois['quantite'],
+            'mois_count' => $mois['count'],
+            'annee' => $annee['quantite'],
+            'annee_count' => $annee['count'],
         ];
 
         // Statistiques générales
         $stats = [
-            'total_ventes' => DepotActif::ventes()->count(),
+            'total_bons' => DepotActif::bonsCommandes()->count(),
+            'bons_en_cours' => DepotActif::bonsCommandes()->where('statut', 'en_cours')->count(),
             'total_achats' => DepotActif::achats()->count(),
             'total_clients' => Client::count(),
             'total_fournisseurs' => Fournisseur::count(),
@@ -99,24 +113,15 @@ class PageController extends Controller
             'total_utilisateurs' => User::count(),
         ];
 
-        $ventes_mois = $ventes_periodes['mois'];
         $achats_mois = DepotActif::sommeAchats(Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth());
         $depenses_mois = Depense::where('date_depense', '>=', Carbon::now()->startOfMonth())->sum('montant');
 
-        $ventesNonSoldees = DepotActif::ventes()->where('reste_a_payer', '>', 0);
-        $reste_a_solder_ventes = (clone $ventesNonSoldees)->sum('reste_a_payer');
-        $count_ventes_non_soldees = (clone $ventesNonSoldees)->count();
         $reste_a_solder_achats = DepotActif::achats()->where('reste_a_payer', '>', 0)->sum('reste_a_payer');
         $count_achats_non_soldes = DepotActif::achats()->where('reste_a_payer', '>', 0)->count();
 
-        $ventes_non_soldees = (clone $ventesNonSoldees)
-            ->with('client')
-            ->orderBy('date_vente')
-            ->orderBy('id')
-            ->get();
-
         $total_stats = [
-            'ventes' => $stats['total_ventes'],
+            'bons' => $stats['total_bons'],
+            'bons_en_cours' => $stats['bons_en_cours'],
             'achats' => $stats['total_achats'],
             'clients' => $stats['total_clients'],
             'fournisseurs' => $stats['total_fournisseurs'],
@@ -127,16 +132,12 @@ class PageController extends Controller
 
         return view('pages.dashboard', compact(
             'depot',
-            'ventes_periodes',
+            'bons_periodes',
             'total_stats',
-            'ventes_mois',
             'achats_mois',
             'depenses_mois',
-            'reste_a_solder_ventes',
             'reste_a_solder_achats',
-            'count_ventes_non_soldees',
-            'count_achats_non_soldes',
-            'ventes_non_soldees'
+            'count_achats_non_soldes'
         ));
     }
 

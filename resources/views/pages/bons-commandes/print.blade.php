@@ -17,8 +17,8 @@
     <div class="inv-page">
         @php
             $entete = \App\Models\Entete::first();
-            $fmt = fn ($montant) => number_format($montant, 0, ',', ' ') . ' FCFA';
             $magasin = $bon->details->map(fn ($detail) => $detail->depot->designation ?? null)->filter()->unique()->join(', ');
+            $quantiteTotale = $bon->details->sum('quantite');
         @endphp
 
         @include('partials.invoice-header', [
@@ -39,7 +39,6 @@
             <div class="inv-party">
                 <div class="inv-party-label">Magazin</div>
                 <div class="inv-party-name">{{ $magasin ?: '—' }}</div>
-                <div class="inv-party-line">{{ $bon->type_vente === 'gros' ? 'Vente en gros' : 'Vente au détail' }}</div>
             </div>
         </div>
 
@@ -50,9 +49,7 @@
                         <th style="width: 8%;" class="inv-center">#</th>
                         <th style="width: 16%;">Code</th>
                         <th>Désignation</th>
-                        <th style="width: 12%;" class="inv-center">Qté</th>
-                        <th style="width: 18%;" class="inv-num">Prix unit.</th>
-                        <th style="width: 18%;" class="inv-num">Montant</th>
+                        <th style="width: 16%;" class="inv-center">Qté</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -62,8 +59,6 @@
                             <td class="inv-muted-cell">{{ $detail->article->code ?? '—' }}</td>
                             <td class="inv-designation">{{ $detail->article->designation ?? '—' }}</td>
                             <td class="inv-center">{{ number_format($detail->quantite, 0, ',', ' ') }}</td>
-                            <td class="inv-num">{{ $fmt($detail->prix_vente) }}</td>
-                            <td class="inv-num inv-designation">{{ $fmt($detail->prix_total) }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -72,8 +67,8 @@
             <div class="inv-totals-wrap">
                 <div class="inv-totals">
                     <div class="inv-totals-grand">
-                        <span class="lbl">Total</span>
-                        <span class="val">{{ $fmt($bon->montant_total) }}</span>
+                        <span class="lbl">Quantité totale</span>
+                        <span class="val">{{ number_format($quantiteTotale, 0, ',', ' ') }}</span>
                     </div>
                 </div>
             </div>
@@ -91,7 +86,7 @@
             </div>
         </div>
 
-        @include('partials.invoice-footer', ['footerMessage' => 'Ce bon de commande ne modifie pas le stock du magazin.'])
+        @include('partials.invoice-footer', ['footerMessage' => $bon->stock_diminue ? 'Les quantités de ce bon ont été retirées du stock du magazin.' : 'Ce bon a été établi avant le retrait automatique du stock.'])
     </div>
 </body>
 </html>

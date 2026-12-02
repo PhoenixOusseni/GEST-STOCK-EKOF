@@ -7,7 +7,6 @@
             'icon' => 'bi-graph-up-arrow',
             'open' => $navActive('gestions_ventes.*', 'gestions_bons_commandes.*', 'bons_commandes.*', 'gestions_achats.*', 'ventes.print', 'ventes.solder', 'ventes.printPaiement', 'ventes.getStock', 'achats.print', 'achats.solder', 'achats.printPaiement'),
             'items' => [
-                ['route' => 'gestions_ventes.index', 'icon' => 'bi-receipt', 'label' => 'Journal des ventes', 'match' => ['gestions_ventes.*', 'ventes.print', 'ventes.solder', 'ventes.printPaiement', 'ventes.getStock']],
                 ['route' => 'gestions_bons_commandes.index', 'icon' => 'bi-file-earmark-text', 'label' => 'Bons de commande', 'match' => ['gestions_bons_commandes.*', 'bons_commandes.*']],
                 ['route' => 'gestions_achats.index', 'icon' => 'bi-bag-check', 'label' => 'Journal des achats', 'match' => ['gestions_achats.*', 'achats.print', 'achats.solder', 'achats.printPaiement']],
             ],
@@ -29,7 +28,6 @@
             'icon' => 'bi-cash-coin',
             'open' => $navActive('ventes.non-soldees', 'achats.non-soldes', 'gestions_depenses.*', 'gestions_encaissements.*', 'gestions_decaissements.*', 'encaissements.*', 'decaissements.*'),
             'items' => [
-                ['route' => 'ventes.non-soldees', 'icon' => 'bi-cart-x', 'label' => 'Ventes non soldées', 'match' => ['ventes.non-soldees']],
                 ['route' => 'achats.non-soldes', 'icon' => 'bi-bag-x', 'label' => 'Achats non soldés', 'match' => ['achats.non-soldes']],
                 ['route' => 'gestions_encaissements.index', 'icon' => 'bi-arrow-down-circle', 'label' => 'Encaissements', 'match' => ['gestions_encaissements.*', 'encaissements.*']],
                 ['route' => 'gestions_decaissements.index', 'icon' => 'bi-arrow-up-circle', 'label' => 'Décaissements', 'match' => ['gestions_decaissements.*', 'decaissements.*']],

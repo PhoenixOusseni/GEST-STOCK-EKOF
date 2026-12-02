@@ -96,8 +96,7 @@
                                             <th>Date</th>
                                             <th>N° bon</th>
                                             <th>Client</th>
-                                            <th>Type</th>
-                                            <th class="text-end">Montant</th>
+                                            <th class="text-end">Quantité</th>
                                             <th>Statut</th>
                                             <th></th>
                                         </tr>
@@ -108,8 +107,7 @@
                                                 <td>{{ $bon->date_commande->format('d/m/Y') }}</td>
                                                 <td>{{ $bon->numero_bon }}</td>
                                                 <td>{{ $bon->client ? ($bon->client->raison_sociale ?: $bon->client->nom) : '—' }}</td>
-                                                <td>{{ $bon->type_vente === 'gros' ? 'Gros' : 'Détail' }}</td>
-                                                <td class="text-end">{{ number_format($bon->montant_total, 0, ',', ' ') }}</td>
+                                                <td class="text-end">{{ number_format($bon->quantite_totale ?? 0, 0, ',', ' ') }}</td>
                                                 <td>
                                                     @if ($bon->statut === 'valide')
                                                         <span class="badge bg-success">Validé</span>
@@ -121,7 +119,7 @@
                                                     <a href="{{ route('gestions_bons_commandes.show', $bon->id) }}" class="btn btn-sm btn-success" title="Voir">
                                                         <i class="bi bi-eye"></i>
                                                     </a>
-                                                    @if ($bon->statut === 'en_cours' && \App\Support\Acces::peutModifier('bon'))
+                                                    @if (\App\Support\Acces::peutModifier('bon'))
                                                         <a href="{{ route('gestions_bons_commandes.edit', $bon->id) }}" class="btn btn-sm btn-warning" title="Modifier">
                                                             <i class="bi bi-pencil-square"></i>
                                                         </a>

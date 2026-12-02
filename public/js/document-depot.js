@@ -26,6 +26,12 @@
         function applyStock(row, qty) {
             const out = row.querySelector('.stock-disponible');
             if (!out) return;
+            const reserveArticle = row.dataset.reserveArticle || '';
+            const courant = String(articleIdOf(row) || '');
+            const reserve = reserveArticle !== '' && courant === String(reserveArticle)
+                ? (parseFloat(row.dataset.reserve) || 0)
+                : 0;
+            qty = (parseFloat(qty) || 0) + reserve;
             out.value = qty;
             out.dataset.qty = qty;
             const qteInput = qtyInputOf(row);

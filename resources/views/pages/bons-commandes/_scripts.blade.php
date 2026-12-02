@@ -31,8 +31,7 @@
                 processResults: data => ({
                     results: data.map(a => ({
                         id: a.id,
-                        text: a.designation + ' (' + a.code + ')',
-                        prix: a.prix_vente
+                        text: a.designation + ' (' + a.code + ')'
                     }))
                 })
             }
@@ -40,25 +39,20 @@
     }
 
     function addArticleEvents(row) {
-        const articleSelect = row.querySelector('.article-select');
-        const prixVenteInput = row.querySelector('.prix-vente-input');
         const quantiteInput = row.querySelector('.quantite-input');
-        $(articleSelect).on('select2:select', function (e) {
-            if (e.params.data.prix) prixVenteInput.value = e.params.data.prix;
-            updateTotal();
-        });
-        prixVenteInput.addEventListener('input', updateTotal);
         quantiteInput.addEventListener('input', updateTotal);
     }
 
     function updateTotal() {
         let total = 0;
         document.querySelectorAll('.article-row').forEach(function (row) {
-            const qte = parseFloat(row.querySelector('.quantite-input').value) || 0;
-            const prix = parseFloat(row.querySelector('.prix-vente-input').value) || 0;
-            total += qte * prix;
+            total += parseFloat(row.querySelector('.quantite-input').value) || 0;
         });
-        document.getElementById('total-display').textContent = total.toLocaleString('fr-FR') + ' FCFA';
+        const entier = Math.abs(total - Math.round(total)) < 0.001;
+        document.getElementById('total-display').textContent = total.toLocaleString('fr-FR', {
+            minimumFractionDigits: entier ? 0 : 2,
+            maximumFractionDigits: entier ? 0 : 2
+        });
         document.getElementById('articles-count').textContent = document.querySelectorAll('.article-row').length;
     }
 
@@ -71,6 +65,8 @@
             el.removeAttribute('data-select2-id');
             el.selectedIndex = 0;
         });
+        newArticle.removeAttribute('data-reserve');
+        newArticle.removeAttribute('data-reserve-article');
         newArticle.querySelectorAll('input').forEach(input => {
             if (input.type !== 'hidden') input.value = '';
         });

@@ -364,19 +364,19 @@
     <section class="section dashboard">
 
         <div class="row g-3 mb-4">
-            @foreach (['jour' => 'Ventes du jour', 'semaine' => 'Ventes de la semaine', 'mois' => 'Ventes du mois', 'annee' => 'Ventes de l\'année'] as $cle => $libelle)
+            @foreach (['jour' => 'Bons du jour', 'semaine' => 'Bons de la semaine', 'mois' => 'Bons du mois', 'annee' => 'Bons de l\'année'] as $cle => $libelle)
                 <div class="col-xl-3 col-md-6">
                     <div class="card kpi-card h-100">
                         <span class="strip strip-tone-green"></span>
                         <div class="kpi-body">
                             <div class="kpi-label">{{ $libelle }}</div>
                             <div class="kpi-value">
-                                {{ number_format($ventes_periodes[$cle], 0, ',', ' ') }}<span class="kpi-currency">FCFA</span>
+                                {{ number_format($bons_periodes[$cle], 0, ',', ' ') }}
                             </div>
                             <div class="kpi-foot">
-                                <span class="pill">{{ $ventes_periodes[$cle . '_count'] }}</span> vente(s) · {{ $depot->designation }}
-                                <a href="{{ route('ventes.printPeriode', $cle) }}" target="_blank" class="ms-auto text-decoration-none" style="color:#1565c0;font-weight:700;">
-                                    <i class="bi bi-printer"></i> Imprimer
+                                <span class="pill">{{ $bons_periodes[$cle . '_count'] }}</span> bon(s) · quantité · {{ $depot->designation }}
+                                <a href="{{ route('gestions_bons_commandes.index') }}" class="ms-auto text-decoration-none" style="color:#1565c0;font-weight:700;">
+                                    <i class="bi bi-arrow-right"></i> Voir
                                 </a>
                             </div>
                         </div>
@@ -394,12 +394,12 @@
                     <div class="kpi-body d-flex align-items-start gap-3">
                         <div class="kpi-icon icon-tone-green"><i class="bi bi-cart-check-fill"></i></div>
                         <div class="flex-grow-1">
-                            <div class="kpi-label">Ventes du mois</div>
+                            <div class="kpi-label">Bons de commande</div>
                             <div class="kpi-value">
-                                {{ number_format($ventes_mois, 0, ',', ' ') }}<span class="kpi-currency">FCFA</span>
+                                {{ number_format($total_stats['bons'], 0, ',', ' ') }}
                             </div>
                             <div class="kpi-foot">
-                                <span class="pill">{{ $total_stats['ventes'] }}</span> transactions
+                                <span class="pill">{{ $total_stats['bons_en_cours'] }}</span> en cours
                             </div>
                         </div>
                     </div>
@@ -430,12 +430,12 @@
                     <div class="kpi-body d-flex align-items-start gap-3">
                         <div class="kpi-icon icon-tone-green-soft"><i class="bi bi-cash-coin"></i></div>
                         <div class="flex-grow-1">
-                            <div class="kpi-label">Reste à solder des ventes</div>
+                            <div class="kpi-label">Quantité du mois</div>
                             <div class="kpi-value">
-                                {{ number_format($reste_a_solder_ventes, 0, ',', ' ') }}<span class="kpi-currency">FCFA</span>
+                                {{ number_format($bons_periodes['mois'], 0, ',', ' ') }}
                             </div>
                             <div class="kpi-foot">
-                                <span class="pill">{{ $count_ventes_non_soldees }}</span> ventes non soldées
+                                <span class="pill">{{ $bons_periodes['mois_count'] }}</span> bon(s) ce mois
                             </div>
                         </div>
                     </div>
@@ -534,71 +534,6 @@
                 </div>
             </div>
 
-        </div>
-
-
-        <div class="card panel-card">
-            <div class="card-header">
-                <h5><i class="bi bi-exclamation-circle" style="color:#c62828;"></i>Ventes non soldées</h5>
-                <a href="{{ route('ventes.non-soldees') }}" class="btn btn-sm btn-outline-primary">
-                    Voir tout <i class="bi bi-arrow-right ms-1"></i>
-                </a>
-            </div>
-            <div class="card-body p-0">
-                <table class="mini-table">
-                    <thead>
-                        <tr>
-                            <th class="ps-3">N° vente</th>
-                            <th>Date</th>
-                            <th>Ancienneté</th>
-                            <th>Client</th>
-                            <th class="text-end">Montant</th>
-                            <th class="text-end">Payé</th>
-                            <th class="text-end">Reste à payer</th>
-                            <th class="text-center pe-3">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($ventes_non_soldees as $vente)
-                            @php
-                                $jours = (int) $vente->date_vente->copy()->startOfDay()->diffInDays(now()->copy()->startOfDay(), true);
-                                $anciennete = $jours === 0 ? "Aujourd'hui" : ($jours === 1 ? '1 jour' : $jours . ' jours');
-                            @endphp
-                            <tr>
-                                <td class="ps-3">
-                                    <a href="{{ route('gestions_ventes.show', $vente->id) }}" class="fw-semibold text-decoration-none">
-                                        {{ $vente->numero_vente }}
-                                    </a>
-                                </td>
-                                <td>{{ $vente->date_vente->format('d/m/Y') }}</td>
-                                <td>{{ $anciennete }}</td>
-                                <td>
-                                    @if ($vente->client)
-                                        {{ $vente->client->raison_sociale ?: $vente->client->nom }}
-                                    @else
-                                        <span class="text-muted">Client au comptant</span>
-                                    @endif
-                                </td>
-                                <td class="text-end montant-alerte">{{ number_format($vente->montant_total, 0, ',', ' ') }} <small>FCFA</small></td>
-                                <td class="text-end montant-alerte">{{ number_format($vente->montant_paye, 0, ',', ' ') }} <small>FCFA</small></td>
-                                <td class="text-end montant-alerte">{{ number_format($vente->reste_a_payer, 0, ',', ' ') }} <small>FCFA</small></td>
-                                <td class="text-center pe-3">
-                                    <a href="{{ route('gestions_ventes.show', $vente->id) }}" class="btn btn-sm btn-outline-primary" title="Voir">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="text-center text-muted py-4">
-                                    <i class="bi bi-check-circle d-block mb-1" style="font-size:1.5rem;color:#1e88e5;"></i>
-                                    Aucune vente non soldée
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
         </div>
 
     </section>

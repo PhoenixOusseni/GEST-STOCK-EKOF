@@ -1,4 +1,5 @@
 @extends('layouts.master')
+
 @section('content')
     <div class="pagetitle">
         <div class="d-flex justify-content-between align-items-center">

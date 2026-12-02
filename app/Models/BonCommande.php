@@ -21,11 +21,13 @@ class BonCommande extends Model
         'montant_paye',
         'reste_a_payer',
         'statut',
+        'stock_diminue',
         'vente_id',
     ];
 
     protected $casts = [
         'date_commande' => 'date',
+        'stock_diminue' => 'boolean',
         'montant_total' => 'decimal:2',
         'montant_paye' => 'decimal:2',
         'reste_a_payer' => 'decimal:2',
@@ -40,7 +42,7 @@ class BonCommande extends Model
                 $bon->numero_bon = self::generateNumero();
             }
             if (empty($bon->statut)) {
-                $bon->statut = 'en_cours';
+                $bon->statut = 'valide';
             }
         });
     }

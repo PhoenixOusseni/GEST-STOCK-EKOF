@@ -9,8 +9,8 @@
     <div class="side-stat is-red">
         <span class="side-stat-icon"><i class="bi bi-cash-stack"></i></span>
         <div>
-            <p>Montant total</p>
-            <strong id="total-display">0 FCFA</strong>
+            <p>Quantité totale</p>
+            <strong id="total-display">0</strong>
         </div>
     </div>
 </div>
